@@ -24,36 +24,39 @@
         .board-cell {
             background-color: var(--board-bg);
             border-radius: 6px;
-            transition: background-color 0.1s ease;
+            transition: background-color 0.08s ease, transform 0.08s ease;
         }
         .board-cell.preview-valid {
-            background-color: rgba(255, 255, 255, 0.55) !important;
-            box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
-            transform: scale(0.96);
+            background-color: rgba(255, 255, 255, 0.75) !important;
+            box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.95), 0 0 14px rgba(255,255,255,0.5);
+            transform: scale(0.93);
         }
         .board-cell.preview-invalid {
-            background-color: rgba(255, 99, 71, 0.5) !important;
+            background-color: rgba(255, 99, 71, 0.55) !important;
         }
         .board-cell.clearing {
             background-color: #ffffff !important;
-            transform: scale(0.85);
+            transform: scale(0.8);
+        }
+        .board-cell.placed {
+            animation: placePop 0.18s ease-out;
         }
         .block-piece-cell {
             background-color: var(--cell-bg);
             border-radius: 4px;
             box-shadow: inset 0 -2px 0 rgba(0,0,0,0.15);
-            transition: background-color 0.5s ease;
         }
         .dragging-ghost {
             position: fixed;
             pointer-events: none;
             z-index: 1000;
-            opacity: 0.95;
-            transform: translate(-50%, -180%);
-            filter: drop-shadow(0 20px 30px rgba(0,0,0,0.45));
+            opacity: 0.92;
+            transform: translate(-50%, -130%);
+            filter: drop-shadow(0 16px 24px rgba(0,0,0,0.4));
+            transition: transform 0.03s linear;
         }
         .spring-back {
-            transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+            transition: all 0.22s cubic-bezier(0.22, 1.2, 0.36, 1) !important;
         }
         @keyframes shake {
             0% { transform: translate(0, 0); }
@@ -62,6 +65,11 @@
             60% { transform: translate(-3px, -2px); }
             80% { transform: translate(3px, 2px); }
             100% { transform: translate(0, 0); }
+        }
+        @keyframes placePop {
+            0% { transform: scale(0.7); }
+            60% { transform: scale(1.08); }
+            100% { transform: scale(1); }
         }
         .board-shake {
             animation: shake 0.3s ease-in-out;
@@ -74,7 +82,6 @@
 </head>
 <body class="flex flex-col h-screen justify-between items-center py-6 px-4 max-w-md mx-auto">
 
-    <!-- Top Header -->
     <div class="w-full flex justify-between items-center px-4">
         <div class="flex items-center space-x-2 theme-header px-4 py-2 rounded-2xl shadow-inner">
             <span class="text-yellow-300 text-lg">🏆</span>
@@ -83,26 +90,20 @@
                 <span id="highScore" class="text-white font-bold text-sm">0</span>
             </div>
         </div>
-        <button onclick="resetGame()" class="theme-header p-3 rounded-2xl shadow-md text-white active:scale-95 transition">
-            ⚙️
-        </button>
+        <button onclick="resetGame()" class="theme-header p-3 rounded-2xl shadow-md text-white active:scale-95 transition">⚙️</button>
     </div>
 
-    <!-- Current Score & Tip -->
     <div class="text-center my-1">
         <div id="currentScore" class="text-5xl font-black text-white drop-shadow-md tracking-tight">0</div>
-        <div id="tipText" class="text-xs text-purple-200 mt-1 h-4 font-medium tracking-wide">💡 尽情享受丝滑拖拽手感吧</div>
+        <div id="tipText" class="text-xs text-purple-200 mt-1 h-4 font-medium tracking-wide">💡 靠近就能粘上去</div>
     </div>
 
-    <!-- 8x8 Game Board -->
     <div id="boardContainer" class="w-full aspect-square max-w-[360px]">
         <div id="board" class="grid grid-cols-8 gap-1.5 theme-header p-3 rounded-2xl shadow-2xl w-full h-full"></div>
     </div>
 
-    <!-- Bottom Piece Dock -->
     <div class="w-full theme-header p-4 rounded-3xl shadow-xl flex justify-around items-center h-32 max-w-[360px]" id="dock"></div>
 
-    <!-- Game Over Modal -->
     <div id="gameOverModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex justify-center items-center z-50">
         <div class="theme-header p-8 rounded-3xl shadow-2xl text-center max-w-xs w-full mx-4 border border-purple-400/30">
             <h2 class="text-2xl font-black text-white mb-2">Game Over</h2>
@@ -141,25 +142,14 @@
         }
 
         const SHAPES = [
-            [[1]], 
-            [[1, 1]], 
-            [[1], [1]], 
-            [[1, 1], [1, 1]], 
-            [[1, 1, 1], [1, 1, 1], [1, 1, 1]], 
-            [[1, 1, 1]], 
-            [[1], [1], [1]], 
-            [[1, 1, 1, 1]], 
-            [[1], [1], [1], [1]], 
-            [[1, 1], [1, 0]], 
-            [[1, 0], [1, 1]], 
-            [[1, 1, 1], [1, 0, 0]], 
-            [[1, 1, 1], [0, 0, 1]], 
-            [[0, 1, 0], [1, 1, 1]], 
-            [[1, 1, 1], [0, 1, 0]], 
-            [[1, 1, 0], [0, 1, 1]], 
-            [[0, 1, 1], [1, 1, 0]], 
-            [[1, 1], [1, 1], [1, 1]], 
-            [[1, 1, 1], [1, 1, 1]]  
+            [[1]], [[1, 1]], [[1], [1]], [[1, 1], [1, 1]],
+            [[1, 1, 1], [1, 1, 1], [1, 1, 1]], [[1, 1, 1]], [[1], [1], [1]],
+            [[1, 1, 1, 1]], [[1], [1], [1], [1]],
+            [[1, 1], [1, 0]], [[1, 0], [1, 1]],
+            [[1, 1, 1], [1, 0, 0]], [[1, 1, 1], [0, 0, 1]],
+            [[0, 1, 0], [1, 1, 1]], [[1, 1, 1], [0, 1, 0]],
+            [[1, 1, 0], [0, 1, 1]], [[0, 1, 1], [1, 1, 0]],
+            [[1, 1], [1, 1], [1, 1]], [[1, 1, 1], [1, 1, 1]]
         ];
 
         const boardEl = document.getElementById('board');
@@ -168,6 +158,39 @@
         const boardContainerEl = document.getElementById('boardContainer');
 
         let dragData = { index: null, ghost: null, shape: null, originContainer: null };
+
+        // === Simple Web Audio Sounds ===
+        let audioCtx = null;
+        function getAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            return audioCtx;
+        }
+
+        function playTone(freq, duration = 0.12, type = 'sine', volume = 0.15) {
+            try {
+                const ctx = getAudio();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(volume, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function soundPickup() { playTone(520, 0.08, 'sine', 0.12); }
+        function soundDrop() { playTone(380, 0.1, 'triangle', 0.18); playTone(520, 0.06, 'sine', 0.08); }
+        function soundClear() { playTone(660, 0.15, 'square', 0.1); playTone(880, 0.12, 'sine', 0.08); }
+        function soundPerfect() { playTone(523, 0.2, 'sine', 0.12); setTimeout(() => playTone(659, 0.2, 'sine', 0.1), 80); setTimeout(() => playTone(784, 0.25, 'sine', 0.12), 160); }
+        function soundFail() { playTone(180, 0.15, 'sawtooth', 0.08); }
+
+        function haptic(ms = 40) {
+            if (navigator.vibrate) navigator.vibrate(ms);
+        }
 
         function initBoard() {
             boardEl.innerHTML = '';
@@ -185,8 +208,7 @@
         function spawnPieces() {
             currentPieces = [];
             for (let i = 0; i < 3; i++) {
-                const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
-                currentPieces.push(shape);
+                currentPieces.push(SHAPES[Math.floor(Math.random() * SHAPES.length)]);
             }
             renderDock();
             checkGameOver();
@@ -240,20 +262,21 @@
             dragData.index = index;
             dragData.shape = currentPieces[index];
             dragData.originContainer = container;
-
-            container.style.opacity = '0.15';
+            container.style.opacity = '0.12';
 
             const ghost = container.firstElementChild.cloneNode(true);
             ghost.className = 'grid gap-1 dragging-ghost';
             ghost.querySelectorAll('div').forEach(b => {
                 if (!b.classList.contains('opacity-0')) {
-                    b.style.width = '24px';
-                    b.style.height = '24px';
+                    b.style.width = '26px';
+                    b.style.height = '26px';
                 }
             });
             dragData.ghost = ghost;
             updateGhostPos(x, y);
             document.body.appendChild(ghost);
+            soundPickup();
+            haptic(15);
         }
 
         function updateGhostPos(x, y) {
@@ -285,27 +308,30 @@
 
             if (success) {
                 cleanupDrag(true);
+                soundDrop();
+                haptic(40);
                 if (currentPieces.every(p => p === null)) {
                     spawnPieces();
                 } else {
                     checkGameOver();
                 }
             } else {
+                soundFail();
                 if (dragData.ghost && container) {
                     const targetRect = container.getBoundingClientRect();
                     dragData.ghost.classList.add('spring-back');
                     dragData.ghost.style.left = (targetRect.left + targetRect.width / 2) + 'px';
                     dragData.ghost.style.top = (targetRect.top + targetRect.height / 2) + 'px';
-                    dragData.ghost.style.transform = 'translate(-50%, -50%) scale(0.5)';
+                    dragData.ghost.style.transform = 'translate(-50%, -50%) scale(0.45)';
                     dragData.ghost.style.opacity = '0';
-                    setTimeout(() => cleanupDrag(false), 260);
+                    setTimeout(() => cleanupDrag(false), 240);
                 } else {
                     cleanupDrag(false);
                 }
             }
         }
 
-        function cleanupDrag(success) {
+        function cleanupDrag() {
             if (dragData.ghost) {
                 dragData.ghost.remove();
                 dragData.ghost = null;
@@ -335,27 +361,46 @@
             return null;
         }
 
-        function getDropStartCoordinates(x, y, shape) {
+        function findBestDrop(x, y, shape) {
             const target = getCellAt(x, y);
             if (!target) return null;
+
             const rows = shape.length;
             const cols = shape[0].length;
-            return {
-                startR: target.r - Math.floor(rows / 2),
-                startC: target.c - Math.floor(cols / 2)
-            };
+            const candidates = [];
+
+            for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                    const centerR = target.r + dr;
+                    const centerC = target.c + dc;
+                    const startR = centerR - Math.floor(rows / 2);
+                    const startC = centerC - Math.floor(cols / 2);
+                    if (canPlace(shape, startR, startC)) {
+                        const dist = Math.abs(dr) + Math.abs(dc);
+                        candidates.push({ startR, startC, dist });
+                    }
+                }
+            }
+
+            if (candidates.length === 0) return null;
+            candidates.sort((a, b) => a.dist - b.dist);
+            return candidates[0];
         }
 
         function updatePreviewHighlight(x, y) {
             clearPreviewHighlights();
             if (dragData.index === null) return;
             const shape = currentPieces[dragData.index];
-            const coords = getDropStartCoordinates(x, y, shape);
-            if (!coords) return;
+            const best = findBestDrop(x, y, shape);
+            if (!best) {
+                const coords = getDropStartCoordinates(x, y, shape);
+                if (coords) highlightShape(shape, coords.startR, coords.startC, false);
+                return;
+            }
+            highlightShape(shape, best.startR, best.startC, true);
+        }
 
-            const { startR, startC } = coords;
-            const valid = canPlace(shape, startR, startC);
-
+        function highlightShape(shape, startR, startC, valid) {
             shape.forEach((row, rIdx) => {
                 row.forEach((val, cIdx) => {
                     if (!val) return;
@@ -369,6 +414,17 @@
             });
         }
 
+        function getDropStartCoordinates(x, y, shape) {
+            const target = getCellAt(x, y);
+            if (!target) return null;
+            const rows = shape.length;
+            const cols = shape[0].length;
+            return {
+                startR: target.r - Math.floor(rows / 2),
+                startC: target.c - Math.floor(cols / 2)
+            };
+        }
+
         function clearPreviewHighlights() {
             document.querySelectorAll('.board-cell').forEach(c => {
                 c.classList.remove('preview-valid', 'preview-invalid');
@@ -379,7 +435,6 @@
             const rows = shape.length;
             const cols = shape[0].length;
             if (startR < 0 || startC < 0 || startR + rows > BOARD_SIZE || startC + cols > BOARD_SIZE) return false;
-
             for (let r = 0; r < rows; r++) {
                 for (let c = 0; c < cols; c++) {
                     if (shape[r][c] === 1 && board[startR + r][startC + c] !== 0) return false;
@@ -390,15 +445,18 @@
 
         function tryDropAt(x, y, index) {
             const shape = currentPieces[index];
-            const coords = getDropStartCoordinates(x, y, shape);
-            if (!coords) return false;
+            const best = findBestDrop(x, y, shape);
+            if (!best) return false;
 
-            const { startR, startC } = coords;
-            if (!canPlace(shape, startR, startC)) return false;
+            const { startR, startC } = best;
 
             shape.forEach((row, rIdx) => {
                 row.forEach((val, cIdx) => {
-                    if (val) board[startR + rIdx][startC + cIdx] = 1;
+                    if (val) {
+                        const cell = document.querySelector(`[data-row="${startR + rIdx}"][data-col="${startC + cIdx}"]`);
+                        board[startR + rIdx][startC + cIdx] = 1;
+                        if (cell) cell.classList.add('placed');
+                    }
                 });
             });
 
@@ -422,6 +480,7 @@
                     cell.style.backgroundColor = '';
                     cell.style.boxShadow = '';
                 }
+                cell.classList.remove('placed');
             });
             document.getElementById('currentScore').innerText = score;
             if (score > highScore) {
@@ -443,7 +502,8 @@
             }
 
             if (rowsToClear.length || colsToClear.length) {
-                if (navigator.vibrate) navigator.vibrate(60);
+                haptic(70);
+                soundClear();
                 boardContainerEl.classList.add('board-shake');
                 setTimeout(() => boardContainerEl.classList.remove('board-shake'), 300);
 
@@ -465,10 +525,10 @@
 
                     const clearedCount = rowsToClear.length + colsToClear.length;
                     score += clearedCount * 150;
-                    tipTextEl.innerText = `💥 消除奖励 +${clearedCount * 150}`;
+                    tipTextEl.innerText = `💥 消除 +${clearedCount * 150}`;
                     updateBoardUI();
                     checkBoardCompleteEmpty();
-                }, 200);
+                }, 180);
             } else {
                 checkBoardCompleteEmpty();
             }
@@ -478,7 +538,8 @@
             const isEmpty = board.every(row => row.every(v => v === 0));
             if (!isEmpty) return;
 
-            if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+            haptic([100, 50, 100]);
+            soundPerfect();
             boardContainerEl.classList.add('board-shake');
             setTimeout(() => boardContainerEl.classList.remove('board-shake'), 400);
             document.querySelectorAll('.board-cell').forEach(cell => cell.classList.add('clearing'));
@@ -488,9 +549,9 @@
                 currentThemeIndex = (currentThemeIndex + 1) % THEMES.length;
                 applyTheme(currentThemeIndex);
                 score += 1000;
-                tipTextEl.innerText = "🌟 完美全清（PERFECT）！主题已切换 +1000";
+                tipTextEl.innerText = "🌟 完美全清！+1000";
                 updateBoardUI();
-            }, 300);
+            }, 280);
         }
 
         function checkGameOver() {
@@ -527,7 +588,7 @@
             currentThemeIndex = 0;
             applyTheme(0);
             document.getElementById('gameOverModal').classList.add('hidden');
-            tipTextEl.innerText = "💡 尽情享受丝滑拖拽手感吧";
+            tipTextEl.innerText = "💡 靠近就能粘上去";
             updateBoardUI();
             spawnPieces();
         }
